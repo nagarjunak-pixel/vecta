@@ -10,6 +10,11 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from vecta import __version__
+from vecta.cascade_rrf import (
+    KnowledgeTreeNode,
+    compute_knowledge_tree_coverage,
+    quantile_pruned_rrf_cascade,
+)
 from vecta.graph import HNSWIndex
 from vecta.hybrid import BM25, reciprocal_rank_fusion
 from vecta.quantize import FlatIndex
@@ -40,6 +45,21 @@ class SearchRequest(BaseModel):
 class HybridRequest(SearchRequest):
     text: str = Field(min_length=1)
     rrf_c: float = Field(default=60.0, gt=0)
+
+
+class CascadeHybridRequest(HybridRequest):
+    keep_quantile: float = Field(default=0.50, gt=0.0, le=1.0)
+
+
+class TreeNodeInput(BaseModel):
+    node_id: str = Field(min_length=1)
+    parent_id: str | None = None
+    covered: bool
+    weight: float = Field(default=1.0, gt=0.0)
+
+
+class TreeCoverageRequest(BaseModel):
+    nodes: list[TreeNodeInput] = Field(min_length=1)
 
 
 class Hit(BaseModel):
@@ -148,5 +168,67 @@ def create_app() -> FastAPI:
         lexical = [i for i in BM25(col.texts).search(req.text, max(req.k, 50)) if col.matches(i, req.filter)]
         fused = reciprocal_rank_fusion([dense, lexical], k=req.k, c=req.rrf_c)
         return [col.hit(i, s) for i, s in fused]
+
+    @app.post("/v1/collections/{name}/cascade-hybrid")
+    def cascade_hybrid(name: str, req: CascadeHybridRequest) -> dict[str, Any]:
+        col = get(name)
+        if not any(col.texts):
+            raise HTTPException(status_code=422, detail="collection has no texts for BM25")
+        bm = BM25(col.texts)
+        dense_pairs = col.vector_search(req.model_copy(update={"k": max(req.k, 50)}))
+        dense_ids = [i for i, _ in dense_pairs]
+        dense_map = dict(dense_pairs)
+        lex_scores = bm.scores(req.text)
+        lexical_ids = [i for i in bm.search(req.text, max(req.k, 50)) if col.matches(i, req.filter)]
+
+        def _rerank(cand_ids: Any) -> list[float]:
+            out: list[float] = []
+            for cid in cand_ids:
+                # Late-interaction combination of normalized lexical score and inverse vector distance
+                d_val = dense_map.get(int(cid), 10.0)
+                vec_sim = 1.0 / (1.0 + max(0.0, d_val))
+                out.append(float(lex_scores[int(cid)]) + vec_sim)
+            return out
+
+        res = quantile_pruned_rrf_cascade(
+            lexical_ids,
+            dense_ids,
+            _rerank,
+            k=req.k,
+            rrf_c=req.rrf_c,
+            keep_quantile=req.keep_quantile,
+        )
+        return {
+            "hits": [col.hit(i, s).model_dump() for i, s in res.hits],
+            "stage1_union_candidates": res.stage1_union_candidates,
+            "stage2_evaluated_candidates": res.stage2_evaluated_candidates,
+            "pruning_speedup_factor": res.pruning_speedup_factor,
+            "quantile_cutoff_score": res.quantile_cutoff_score,
+        }
+
+    @app.post("/v1/eval/knowledge-tree")
+    def eval_knowledge_tree(req: TreeCoverageRequest) -> dict[str, float | int]:
+        try:
+            rep = compute_knowledge_tree_coverage(
+                [
+                    KnowledgeTreeNode(
+                        node_id=n.node_id,
+                        parent_id=n.parent_id,
+                        covered=n.covered,
+                        weight=n.weight,
+                    )
+                    for n in req.nodes
+                ]
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "total_nodes": rep.total_nodes,
+            "covered_nodes": rep.covered_nodes,
+            "root_breadth_coverage": rep.root_breadth_coverage,
+            "max_depth": rep.max_depth,
+            "depth_weighted_coverage": rep.depth_weighted_coverage,
+            "geometric_breadth_depth_score": rep.geometric_breadth_depth_score,
+        }
 
     return app

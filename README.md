@@ -89,6 +89,7 @@ flowchart TB
 | [`graph.py`](src/vecta/graph.py) | `HNSWIndex`: Malkov & Yashunin (2018), including Algorithm 4's heuristic, which keeps the long-range links between clusters. Filtered and deleted nodes are still traversed but never returned, so filters don't break connectivity. `.npz` persistence. Also `BinaryIndex`. |
 | [`quantize.py`](src/vecta/quantize.py) | `FlatIndex`, k-means++ with Lloyd iterations (empty clusters reseeded), `ProductQuantizer` (Jégou et al., 2011) and `IVFPQIndex` (residual encoding, `nprobe`, exact re-ranking). |
 | [`hybrid.py`](src/vecta/hybrid.py) | BM25 with Lucene's non-negative IDF, and RRF (Cormack et al., 2009). |
+| [`cascade_rrf.py`](src/vecta/cascade_rrf.py) | `v1.1.0`: 3-stage BM25 + dense ANN + quantile-pruned reranker RRF cascade (`arXiv:2611.33844`) and hierarchical breadth×depth knowledge-tree rubric coverage (`arXiv:2611.34852`). |
 | [`api.py`](src/vecta/api.py) | Named collections (HNSW or flat): add, search with metadata-equality filters, delete, and hybrid search. |
 | [`bench.py`](src/vecta/bench.py) / [`cli.py`](src/vecta/cli.py) | Reproducible sweep and kernel benchmark (`vecta bench`), plus `vecta serve`. |
 

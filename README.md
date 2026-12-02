@@ -90,6 +90,7 @@ flowchart TB
 | [`quantize.py`](src/vecta/quantize.py) | `FlatIndex`, k-means++ with Lloyd iterations (empty clusters reseeded), `ProductQuantizer` (Jégou et al., 2011) and `IVFPQIndex` (residual encoding, `nprobe`, exact re-ranking). |
 | [`hybrid.py`](src/vecta/hybrid.py) | BM25 with Lucene's non-negative IDF, and RRF (Cormack et al., 2009). |
 | [`cascade_rrf.py`](src/vecta/cascade_rrf.py) | `v1.1.0`: 3-stage BM25 + dense ANN + quantile-pruned reranker RRF cascade (`arXiv:2611.33844`) and hierarchical breadth×depth knowledge-tree rubric coverage (`arXiv:2611.34852`). |
+| [`semantic_id_beam.py`](src/vecta/semantic_id_beam.py) | `v1.2.0`: prefix-shared Semantic-ID trie constrained beam search (`0` out-of-catalog SKU hallucinations, `vLLM-GR` pattern) and subword fertility identifier fragmentation audit (`arXiv:2611.34938`). |
 | [`api.py`](src/vecta/api.py) | Named collections (HNSW or flat): add, search with metadata-equality filters, delete, and hybrid search. |
 | [`bench.py`](src/vecta/bench.py) / [`cli.py`](src/vecta/cli.py) | Reproducible sweep and kernel benchmark (`vecta bench`), plus `vecta serve`. |
 

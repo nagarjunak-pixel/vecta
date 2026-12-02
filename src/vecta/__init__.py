@@ -12,13 +12,22 @@ from vecta.graph import BinaryIndex, HNSWIndex
 from vecta.hybrid import BM25, reciprocal_rank_fusion
 from vecta.kernels import KernelBridge, get_bridge
 from vecta.quantize import FlatIndex, IVFPQIndex, ProductQuantizer, kmeans
+from vecta.semantic_id_beam import (
+    CatalogItemSemanticID,
+    DecodedCatalogBeam,
+    SemanticTrieBeamIndex,
+    SubwordFertilityReport,
+    audit_subword_fertility,
+)
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 __all__ = [
     "BM25",
     "BinaryIndex",
+    "CatalogItemSemanticID",
     "Dataset",
+    "DecodedCatalogBeam",
     "FlatIndex",
     "HNSWIndex",
     "IVFPQIndex",
@@ -27,7 +36,10 @@ __all__ = [
     "KnowledgeTreeNode",
     "ProductQuantizer",
     "PrunedCascadeResult",
+    "SemanticTrieBeamIndex",
+    "SubwordFertilityReport",
     "__version__",
+    "audit_subword_fertility",
     "clustered_gaussians",
     "compute_knowledge_tree_coverage",
     "get_bridge",

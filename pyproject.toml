@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "vecta"
-version = "1.1.0"
+version = "1.2.0"
 description = "Vector search engine: HNSW graph (heuristic neighbour selection, filtered & tombstone search), IVF-PQ with ADC, RaBitQ-style 1-bit codes with re-ranking, BM25 + RRF hybrid retrieval, and bit-exact native C++20 kernels"
 readme = "README.md"
 license = { text = "Apache-2.0" }

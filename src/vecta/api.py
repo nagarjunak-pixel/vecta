@@ -18,6 +18,11 @@ from vecta.cascade_rrf import (
 from vecta.graph import HNSWIndex
 from vecta.hybrid import BM25, reciprocal_rank_fusion
 from vecta.quantize import FlatIndex
+from vecta.semantic_id_beam import (
+    CatalogItemSemanticID,
+    SemanticTrieBeamIndex,
+    audit_subword_fertility,
+)
 
 
 class CreateCollection(BaseModel):
@@ -60,6 +65,20 @@ class TreeNodeInput(BaseModel):
 
 class TreeCoverageRequest(BaseModel):
     nodes: list[TreeNodeInput] = Field(min_length=1)
+
+
+class CatalogSemanticItemInput(BaseModel):
+    item_id: str = Field(min_length=1)
+    semantic_tokens: list[int] = Field(min_length=1)
+    title: str = ""
+
+
+class SemanticBeamRequest(BaseModel):
+    items: list[CatalogSemanticItemInput] = Field(min_length=1)
+    step_log_probs: list[list[float]] = Field(min_length=1)
+    beam_width: int = Field(default=4, ge=1, le=64)
+    top_k: int = Field(default=3, ge=1, le=64)
+    audit_identifiers: list[str] | None = None
 
 
 class Hit(BaseModel):
@@ -229,6 +248,52 @@ def create_app() -> FastAPI:
             "max_depth": rep.max_depth,
             "depth_weighted_coverage": rep.depth_weighted_coverage,
             "geometric_breadth_depth_score": rep.geometric_breadth_depth_score,
+        }
+
+    @app.post("/v1/catalog/semantic-beam")
+    def catalog_semantic_beam(req: SemanticBeamRequest) -> dict[str, Any]:
+        try:
+            idx = SemanticTrieBeamIndex(
+                [
+                    CatalogItemSemanticID(
+                        item_id=it.item_id,
+                        semantic_tokens=tuple(it.semantic_tokens),
+                        title=it.title,
+                    )
+                    for it in req.items
+                ]
+            )
+            beams = idx.constrained_beam_search(
+                req.step_log_probs,
+                beam_width=req.beam_width,
+                top_k=req.top_k,
+            )
+            fertility_payload: dict[str, Any] | None = None
+            if req.audit_identifiers:
+                f_rep = audit_subword_fertility(req.audit_identifiers)
+                fertility_payload = {
+                    "total_identifiers": f_rep.total_identifiers,
+                    "mean_fertility": f_rep.mean_fertility,
+                    "max_fertility": f_rep.max_fertility,
+                    "high_fertility_identifiers": list(f_rep.high_fertility_identifiers),
+                    "recommend_hybrid_lexical_guard": f_rep.recommend_hybrid_lexical_guard,
+                }
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        return {
+            "catalog_size": idx.size,
+            "depth": idx.depth,
+            "beams": [
+                {
+                    "item_id": b.item_id,
+                    "semantic_tokens": list(b.semantic_tokens),
+                    "cumulative_log_prob": b.cumulative_log_prob,
+                    "title": b.title,
+                }
+                for b in beams
+            ],
+            "fertility_audit": fertility_payload,
         }
 
     return app

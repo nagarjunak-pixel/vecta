@@ -15,6 +15,7 @@ from vecta.cascade_rrf import (
     compute_knowledge_tree_coverage,
     quantile_pruned_rrf_cascade,
 )
+from vecta.external_context_slicer import ExternalContextVariableSlicer
 from vecta.graph import HNSWIndex
 from vecta.hybrid import BM25, reciprocal_rank_fusion
 from vecta.quantize import FlatIndex
@@ -79,6 +80,15 @@ class SemanticBeamRequest(BaseModel):
     beam_width: int = Field(default=4, ge=1, le=64)
     top_k: int = Field(default=3, ge=1, le=64)
     audit_identifiers: list[str] | None = None
+
+
+class ExternalSliceRequest(BaseModel):
+    var_id: str = Field(min_length=1)
+    raw_text: str = Field(min_length=1)
+    query_terms: list[str] = Field(min_length=1)
+    max_lines_per_slice: int = Field(default=40, ge=4, le=2000)
+    overlap_lines: int = Field(default=4, ge=0, le=500)
+    top_k: int = Field(default=3, ge=1, le=50)
 
 
 class Hit(BaseModel):
@@ -294,6 +304,37 @@ def create_app() -> FastAPI:
                 for b in beams
             ],
             "fertility_audit": fertility_payload,
+        }
+
+    @app.post("/v1/context/external-slice")
+    def external_context_slice(req: ExternalSliceRequest) -> dict[str, Any]:
+        try:
+            slicer = ExternalContextVariableSlicer(
+                max_lines_per_slice=req.max_lines_per_slice,
+                overlap_lines=req.overlap_lines,
+            )
+            handle = slicer.register_corpus(req.var_id, req.raw_text)
+            matched = slicer.search_slices(req.var_id, req.query_terms, top_k=req.top_k)
+            chosen_indices = [m.slice_index for m in matched] or [0]
+            savings = slicer.evaluate_compaction_savings(req.var_id, selected_slice_indices=chosen_indices)
+        except (ValueError, KeyError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        return {
+            "var_id": handle.var_id,
+            "total_lines": handle.total_lines,
+            "estimated_tokens": handle.estimated_tokens,
+            "matched_slices": [
+                {
+                    "slice_index": m.slice_index,
+                    "start_line": m.start_line,
+                    "end_line": m.end_line,
+                    "slice_tokens": m.slice_tokens,
+                }
+                for m in matched
+            ],
+            "savings_ratio": savings.savings_ratio,
+            "tokens_saved": savings.tokens_saved,
         }
 
     return app

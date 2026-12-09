@@ -91,6 +91,7 @@ flowchart TB
 | [`hybrid.py`](src/vecta/hybrid.py) | BM25 with Lucene's non-negative IDF, and RRF (Cormack et al., 2009). |
 | [`cascade_rrf.py`](src/vecta/cascade_rrf.py) | `v1.1.0`: 3-stage BM25 + dense ANN + quantile-pruned reranker RRF cascade (`arXiv:2611.33844`) and hierarchical breadth×depth knowledge-tree rubric coverage (`arXiv:2611.34852`). |
 | [`semantic_id_beam.py`](src/vecta/semantic_id_beam.py) | `v1.2.0`: prefix-shared Semantic-ID trie constrained beam search (`0` out-of-catalog SKU hallucinations, `vLLM-GR` pattern) and subword fertility identifier fragmentation audit (`arXiv:2611.34938`). |
+| [`external_context_slicer.py`](src/vecta/external_context_slicer.py) | `v1.3.0`: externalized RLM context variable pointer & overlap-guarded line/token slicer (`POST /v1/context/external-slice`) keeping worker sub-calls locally in-distribution across `8x–32x` larger ERP/BOM corpora while cutting repeated compaction tokens. |
 | [`api.py`](src/vecta/api.py) | Named collections (HNSW or flat): add, search with metadata-equality filters, delete, and hybrid search. |
 | [`bench.py`](src/vecta/bench.py) / [`cli.py`](src/vecta/cli.py) | Reproducible sweep and kernel benchmark (`vecta bench`), plus `vecta serve`. |
 
